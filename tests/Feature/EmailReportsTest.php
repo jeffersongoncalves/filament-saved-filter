@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -49,7 +50,7 @@ function subscribe(User $user, SavedFilter $filter, array $data = []): void
         ->callTableAction('savedFilterReport', data: [
             'is_active' => true, 'frequency' => 'daily', 'time' => '08:00', 'format' => 'csv', ...$data,
         ])
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoFormErrors();
 }
 
 it('hides the email actions unless turned on', function () {
@@ -57,8 +58,8 @@ it('hides the email actions unless turned on', function () {
 
     Livewire::test(ListPosts::class)
         ->set('activeTab', "saved-{$this->drafts->id}")
-        ->assertTableActionHidden('emailSavedFilter')
-        ->assertTableActionHidden('savedFilterReport');
+        ->assertActionHidden(TestAction::make('emailSavedFilter')->table())
+        ->assertActionHidden(TestAction::make('savedFilterReport')->table());
 });
 
 it('emails the current view on demand, built with the page exporter', function () {
@@ -134,7 +135,7 @@ it('keeps the settings of a turned off report and fills them back', function () 
     Livewire::test(ListPosts::class)
         ->set('activeTab', "saved-{$this->drafts->id}")
         ->mountTableAction('savedFilterReport')
-        ->assertTableActionDataSet(['is_active' => false, 'frequency' => 'monthly', 'day' => 15]);
+        ->assertSchemaStateSet(['is_active' => false, 'frequency' => 'monthly', 'day' => 15]);
 });
 
 it('schedules from the All tab by picking the view, loading its settings', function () {
@@ -150,14 +151,14 @@ it('schedules from the All tab by picking the view, loading its settings', funct
 
     Livewire::test(ListPosts::class)
         ->assertSet('activeSavedFilter', null)
-        ->assertTableActionVisible('savedFilterReport')
+        ->assertActionVisible(TestAction::make('savedFilterReport')->table())
         ->mountTableAction('savedFilterReport')
-        ->assertTableActionDataSet(['saved_filter_id' => $this->drafts->id, 'frequency' => 'weekly'])
-        ->setTableActionData(['saved_filter_id' => $published->id])
-        ->assertTableActionDataSet(['frequency' => 'monthly', 'day' => 9])
-        ->setTableActionData(['saved_filter_id' => $this->drafts->id, 'frequency' => 'daily'])
+        ->assertSchemaStateSet(['saved_filter_id' => $this->drafts->id, 'frequency' => 'weekly'])
+        ->fillForm(['saved_filter_id' => $published->id])
+        ->assertSchemaStateSet(['frequency' => 'monthly', 'day' => 9])
+        ->fillForm(['saved_filter_id' => $this->drafts->id, 'frequency' => 'daily'])
         ->callMountedTableAction()
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoFormErrors();
 
     expect($this->drafts->reports()->sole()->frequency)->toBe('daily')
         ->and($published->reports()->sole()->frequency)->toBe('monthly');
@@ -169,7 +170,7 @@ it('schedules in a timezone, the user\'s own by default', function () {
     Livewire::test(ListPosts::class)
         ->set('activeTab', "saved-{$this->drafts->id}")
         ->mountTableAction('savedFilterReport')
-        ->assertTableActionDataSet(['timezone' => 'America/Sao_Paulo'])
+        ->assertSchemaStateSet(['timezone' => 'America/Sao_Paulo'])
         ->callMountedTableAction();
 
     subscribe($this->bob, $this->drafts, ['timezone' => 'Europe/Lisbon']);
@@ -207,14 +208,14 @@ it('turns reports off and drops them from My email reports, only the user\'s own
     [$drafts, $published] = SavedFilterReport::query()->forUser($this->ana)->orderBy('id')->get()->all();
 
     Livewire::test(ListPosts::class)
-        ->assertTableActionVisible('manageSavedFilterReports')
+        ->assertActionVisible(TestAction::make('manageSavedFilterReports')->table())
         ->mountTableAction('manageSavedFilterReports')
-        ->setTableActionData(['reports' => [
+        ->fillForm(['reports' => [
             ['id' => $drafts->id, 'label' => 'x', 'is_active' => false],
             ['id' => $bobs->id, 'label' => 'x', 'is_active' => false],
         ]])
         ->callMountedTableAction()
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoFormErrors();
 
     expect($drafts->refresh()->is_active)->toBeFalse()
         ->and(SavedFilterReport::query()->find($published->id))->toBeNull()
