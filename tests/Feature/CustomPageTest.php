@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Auth\User;
 use JeffersonGoncalves\Filament\SavedFilter\SavedFilterPlugin;
@@ -33,7 +34,7 @@ it('saves views of a custom table page under the page class', function () {
     Livewire::test(PostsReport::class)
         ->filterTable('status', 'draft')
         ->callTableAction('saveSavedFilter', data: ['name' => 'Drafts'])
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoFormErrors();
 
     expect(SavedFilter::query()->sole()->resource)->toBe(PostsReport::class)
         ->and(Livewire::test(ListPosts::class)->instance()->getSavedFilters())->toBeEmpty();
@@ -67,8 +68,8 @@ it('keeps email reports to list pages', function () {
     reportView();
 
     Livewire::test(PostsReport::class)
-        ->assertTableActionHidden('emailSavedFilter')
-        ->assertTableActionHidden('savedFilterReport');
+        ->assertActionHidden(TestAction::make('emailSavedFilter')->table())
+        ->assertActionHidden(TestAction::make('savedFilterReport')->table());
 
     SavedFilterPlugin::current()->emailReports(false);
 });

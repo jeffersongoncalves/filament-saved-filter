@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\UploadedFile;
@@ -51,7 +52,7 @@ it('saves the current table state', function () {
         ->sortTable('title', 'desc')
         ->searchTable('Hello')
         ->callTableAction('saveSavedFilter', data: ['name' => 'Mine', 'icon' => 'heroicon-o-star', 'is_default' => true, 'is_public' => true])
-        ->assertHasNoTableActionErrors()
+        ->assertHasNoFormErrors()
         ->assertNotified()
         ->assertSet('activeTab', 'saved-1')
         ->assertSee('Mine');
@@ -103,7 +104,7 @@ it('opens the default saved filter', function () {
         ->assertSet('activeTab', "saved-{$filter->id}")
         ->assertSet('activeSavedFilter', $filter->id)
         ->assertCanNotSeeTableRecords([$this->draft])
-        ->assertTableActionHidden('revertSavedFilter');
+        ->assertActionHidden(TestAction::make('revertSavedFilter')->table());
 });
 
 it('ignores filters, columns and sorts the table no longer has', function () {
@@ -203,7 +204,7 @@ it('flags a changed view and reverts it to the saved state', function () {
 
     $component = Livewire::test(ListPosts::class)
         ->set('activeTab', "saved-{$filter->id}")
-        ->assertTableActionHidden('revertSavedFilter');
+        ->assertActionHidden(TestAction::make('revertSavedFilter')->table());
 
     expect($component->instance()->isSavedFilterModified())->toBeFalse();
 
@@ -234,7 +235,7 @@ it('renames, reorders and deletes from the manage slide-over', function () {
             ['id' => $first->id, 'name' => 'First'],
             ['id' => $preset->id, 'name' => 'Hijacked'],
         ]])
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoFormErrors();
 
     expect(SavedFilter::query()->ownedBy($this->user)->ordered()->pluck('name')->all())->toBe(['Third renamed', 'First'])
         ->and($third->refresh()->is_default)->toBeTrue()
@@ -315,8 +316,8 @@ it('binds keyboard shortcuts to save and manage', function () {
     savedFilter();
 
     Livewire::test(ListPosts::class)
-        ->assertTableActionExists('saveSavedFilter', fn ($action) => $action->getKeyBindings() === ['mod+shift+s'])
-        ->assertTableActionExists('manageSavedFilters', fn ($action) => $action->getKeyBindings() === ['mod+shift+m']);
+        ->assertActionExists(TestAction::make('saveSavedFilter')->table(), checkActionUsing: fn ($action) => $action->getKeyBindings() === ['mod+shift+s'])
+        ->assertActionExists(TestAction::make('manageSavedFilters')->table(), checkActionUsing: fn ($action) => $action->getKeyBindings() === ['mod+shift+m']);
 });
 
 it('switches views by position and cycles through them', function () {
@@ -354,7 +355,7 @@ it('explains the manage slide-over and labels its submit button', function () {
     savedFilter();
 
     Livewire::test(ListPosts::class)
-        ->assertTableActionExists('manageSavedFilters', fn ($action) => $action->getModalDescription() === 'Rename, reorder, set the default or delete the views you no longer use.'
+        ->assertActionExists(TestAction::make('manageSavedFilters')->table(), checkActionUsing: fn ($action) => $action->getModalDescription() === 'Rename, reorder, set the default or delete the views you no longer use.'
             && $action->getModalSubmitActionLabel() === 'Save changes');
 });
 
@@ -376,8 +377,8 @@ it('hides export and import unless turned on', function () {
     savedFilter();
 
     Livewire::test(ListPosts::class)
-        ->assertTableActionHidden('exportSavedFilters')
-        ->assertTableActionHidden('importSavedFilters');
+        ->assertActionHidden(TestAction::make('exportSavedFilters')->table())
+        ->assertActionHidden(TestAction::make('importSavedFilters')->table());
 });
 
 describe('export and import', function () {
@@ -385,7 +386,7 @@ describe('export and import', function () {
     afterEach(fn () => SavedFilterPlugin::current()->exportable(false)->importable(false));
 
     it('hides export when there is nothing to export', function () {
-        Livewire::test(ListPosts::class)->assertTableActionHidden('exportSavedFilters');
+        Livewire::test(ListPosts::class)->assertActionHidden(TestAction::make('exportSavedFilters')->table());
     });
 
     it('exports the visible filters', function () {
